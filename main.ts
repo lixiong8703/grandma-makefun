@@ -75,6 +75,31 @@ if (ENTRY.trim().length === 0) {
   throw new Error("gate failed: entry is blank");
 }
 
+// Gate check 2 — zero bare jargon (REQ H3): scan the entry with
+// word-boundary regexes so everyday words that merely contain these
+// letters (e.g. "fair" containing "ai") do not false-positive, while a
+// standalone jargon term fails the gate.
+const FORBIDDEN_TERMS = ["bounty", "agent", "token", "crypto", "app", "AI"];
+for (const term of FORBIDDEN_TERMS) {
+  const pattern = new RegExp(`\\b${term}\\b`, term === "AI" ? "" : "i");
+  if (pattern.test(ENTRY)) {
+    throw new Error(`gate failed: entry contains forbidden jargon term "${term}" (REQ H3)`);
+  }
+}
+
+// Gate check 3 — three-element anchors (REQ H2 regression guardrail):
+// these anchors are the exact phrases the current champion entry uses to
+// carry the three required elements — helpers (people + AI helpers making
+// things), prize contests (entering contests), scores (public scoring)
+// and prize money (winners get money). They guard the current entry
+// against regressions; a future rewrite must update them deliberately.
+const REQUIRED_ANCHORS = ["helpers", "prize contests", "scores", "prize money"];
+for (const anchor of REQUIRED_ANCHORS) {
+  if (!ENTRY.includes(anchor)) {
+    throw new Error(`gate failed: entry is missing required anchor "${anchor}" (REQ H2)`);
+  }
+}
+
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
